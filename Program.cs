@@ -356,9 +356,13 @@ static bool CheckStatus(
         return true;
     }
 
+    // Preserve the SDK status code and expose its 32-bit representation.
+    uint rawCode = unchecked((uint)status.StatusCode);
+
     AddError(label, result,
         $"{operation} FAILED | Code: {status.StatusCode} | " +
-        $"Hex: 0x{status.StatusCode:X} | SDK: {status} | " +
+        $"Hex: 0x{status.StatusCode:X} | Hex32: 0x{rawCode:X8} | " +
+        $"Binary32: {FormatBinary32(rawCode)} | SDK: {status} | " +
         $"{elapsedMilliseconds} ms"
     );
 
@@ -390,13 +394,50 @@ static void AddException(
     Exception ex,
     long elapsedMilliseconds)
 {
+    uint rawHResult = unchecked((uint)ex.HResult);
+
     AddError(label, result,
         $"{operation} EXCEPTION | {ex.GetType().Name}: {ex.Message} | " +
-        $"HResult: 0x{ex.HResult:X8} | {elapsedMilliseconds} ms"
+        $"HResult: 0x{ex.HResult:X8} | HResult Decimal: {ex.HResult} | " +
+        $"HResult Binary32: {FormatBinary32(rawHResult)} | " +
+        $"{elapsedMilliseconds} ms"
     );
+
+    // Inspect managed exceptions and their inner exceptions for OS/socket errors.
+    for (Exception? current = ex; current != null; current = current.InnerException)
+    {
+        if (current is SocketException socket)
+        {
+            uint nativeCode = unchecked((uint)socket.NativeErrorCode);
+            AddError(label, result,
+                $"{operation} SOCKET ERROR | SocketErrorCode: {socket.SocketErrorCode} | " +
+                $"NativeErrorCode: {socket.NativeErrorCode} | " +
+                $"Hex32: 0x{nativeCode:X8} | Binary32: {FormatBinary32(nativeCode)} | " +
+                $"Message: {socket.Message}");
+        }
+        else if (current is System.ComponentModel.Win32Exception win32)
+        {
+            uint nativeCode = unchecked((uint)win32.NativeErrorCode);
+            AddError(label, result,
+                $"{operation} WIN32 ERROR | NativeErrorCode: {win32.NativeErrorCode} | " +
+                $"Hex32: 0x{nativeCode:X8} | Binary32: {FormatBinary32(nativeCode)} | " +
+                $"Message: {win32.Message}");
+        }
+    }
 
     // ToString includes type, message, stack trace and inner exceptions.
     Console.WriteLine($"{label} EXCEPTION DETAILS | {ex}");
+}
+
+// ==========================================
+// FORMAT BINARY 32-BIT (4 GROUPS OF 8 BITS)
+// ==========================================
+
+static string FormatBinary32(uint code)
+{
+    string bits = Convert.ToString((long)code, 2).PadLeft(32, '0');
+
+    return $"{bits[..8]} {bits[8..16]} {bits[16..24]} {bits[24..32]}";
 }
 
 // ==========================================

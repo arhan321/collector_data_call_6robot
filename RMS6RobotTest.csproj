@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="YMConnect_CS">
+      <HintPath>sdk/YMConnect_CS.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <None Update="sdk/YMConnect.dll" Link="YMConnect.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckVendorSdk" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('sdk/YMConnect_CS.dll') Or !Exists('sdk/YMConnect.dll')" Text="Windows YMConnect SDK missing. Run setup-sdk.ps1 or see README.md." />
+  </Target>
+</Project>
